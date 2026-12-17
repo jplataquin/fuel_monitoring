@@ -219,6 +219,210 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Assets Involved Section -->
+            <div class="card bg-dark border-secondary shadow-lg rounded-4 overflow-hidden mt-4">
+                <div class="card-header bg-secondary bg-opacity-10 py-3 px-4 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold text-white small text-uppercase tracking-wider">
+                        <svg class="me-2 text-info" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                        </svg>
+                        Assets Involved ({{ count($involvedAssets) }})
+                    </h5>
+                </div>
+                <div class="card-body p-0 text-light">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover mb-0 border-secondary">
+                            <thead class="table-secondary">
+                                <tr class="text-uppercase small fw-bold tracking-widest text-nowrap">
+                                    <th class="px-4 py-3 border-secondary">Fleet / Plate No.</th>
+                                    <th class="px-4 py-3 border-secondary">Asset Type</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Total KM</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Total HR</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Total Calc. Fuel</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Total Actu. Fuel</th>
+                                    <th class="px-4 py-3 border-secondary text-center">Orders Count</th>
+                                </tr>
+                            </thead>
+                            <tbody class="border-secondary">
+                                @php
+                                    $assetGrandKm = 0;
+                                    $assetGrandHours = 0;
+                                    $assetGrandCalc = 0;
+                                    $assetGrandActual = 0;
+                                @endphp
+                                @forelse($involvedAssets as $asset)
+                                    @php
+                                        $assetGrandKm += $asset['total_km'];
+                                        $assetGrandHours += $asset['total_hours'];
+                                        $assetGrandCalc += $asset['total_calc_qty'];
+                                        $assetGrandActual += $asset['total_actual_qty'];
+                                    @endphp
+                                    <tr>
+                                        <td class="px-4 py-3 border-secondary fw-bold">
+                                            <a href="{{ route('assets.show', $asset['id']) }}" class="text-info text-decoration-none hover-underline">
+                                                {{ $asset['fleet_no'] }}
+                                            </a>
+                                            @if($asset['plate_no'])
+                                                <span class="text-secondary small fw-normal ms-1">({{ $asset['plate_no'] }})</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary small text-secondary">
+                                            {{ $asset['asset_type'] }}
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small">
+                                            {{ number_format($asset['total_km'], 2) }}
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small">
+                                            {{ number_format($asset['total_hours'], 2) }}
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small">
+                                            {{ number_format($asset['total_calc_qty'], 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small fw-bold text-info">
+                                            {{ number_format($asset['total_actual_qty'], 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-center font-monospace small">
+                                            <span class="badge bg-secondary bg-opacity-25 text-light px-2 py-1">{{ $asset['orders_count'] }}</span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-4 text-center text-secondary small border-secondary">
+                                            No assets involved found for this period.
+                                        </td>
+                                    </tr>
+                                @endforelse
+
+                                @if(count($involvedAssets) > 0)
+                                    <tr class="border-top border-secondary table-active fw-bold">
+                                        <td colspan="2" class="px-4 py-3 text-end text-uppercase tracking-wider small">
+                                            Total:
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small">
+                                            {{ number_format($assetGrandKm, 2) }}
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small">
+                                            {{ number_format($assetGrandHours, 2) }}
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small">
+                                            {{ number_format($assetGrandCalc, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small text-info">
+                                            {{ number_format($assetGrandActual, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 text-center font-monospace small">—</td>
+                                    </tr>
+                                @endif
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fuel Orders Involved Section -->
+            <div class="card bg-dark border-secondary shadow-lg rounded-4 overflow-hidden mt-4">
+                <div class="card-header bg-secondary bg-opacity-10 py-3 px-4 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold text-white small text-uppercase tracking-wider">
+                        <svg class="me-2 text-warning" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        Fuel Orders Involved ({{ count($involvedFuelOrders) }})
+                    </h5>
+                </div>
+                <div class="card-body p-0 text-light">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover mb-0 border-secondary">
+                            <thead class="table-secondary">
+                                <tr class="text-uppercase small fw-bold tracking-widest text-nowrap">
+                                    <th class="px-4 py-3 border-secondary">Order #</th>
+                                    <th class="px-4 py-3 border-secondary">Date</th>
+                                    <th class="px-4 py-3 border-secondary">Asset</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Order Total Calc.</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Order Total Actu.</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Charged Actu. to Acct</th>
+                                    <th class="px-4 py-3 border-secondary text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="border-secondary">
+                                @php
+                                    $orderGrandCalc = 0;
+                                    $orderGrandActual = 0;
+                                    $orderGrandChargedActual = 0;
+                                @endphp
+                                @forelse($involvedFuelOrders as $order)
+                                    @php
+                                        $orderGrandCalc += $order['order_calc_qty'];
+                                        $orderGrandActual += $order['order_actual_qty'];
+                                        $orderGrandChargedActual += $order['charged_actual_qty'];
+                                    @endphp
+                                    <tr>
+                                        <td class="px-4 py-3 border-secondary font-monospace fw-bold">
+                                            <a href="{{ route('fuel-orders.show', $order['id']) }}" class="text-info text-decoration-none hover-underline" target="_blank">
+                                                #{{ str_pad($order['id'], 5, '0', STR_PAD_LEFT) }}
+                                            </a>
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary small text-secondary">
+                                            {{ \Carbon\Carbon::parse($order['date'])->format('M d, Y H:i') }}
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary small">
+                                            @if($order['is_direct'])
+                                                <span class="badge bg-secondary bg-opacity-25 text-warning border border-warning border-opacity-25 px-2 py-1">Direct Order</span>
+                                            @else
+                                                @if($order['asset_id'])
+                                                    <a href="{{ route('assets.show', $order['asset_id']) }}" class="text-light text-decoration-none hover-underline fw-bold">
+                                                        {{ $order['asset_label'] }}
+                                                    </a>
+                                                @else
+                                                    <span class="fw-bold text-white">{{ $order['asset_label'] }}</span>
+                                                @endif
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small">
+                                            {{ number_format($order['order_calc_qty'], 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small">
+                                            {{ number_format($order['order_actual_qty'], 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-end font-monospace small fw-bold text-info">
+                                            {{ number_format($order['charged_actual_qty'], 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 border-secondary text-center">
+                                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 px-2 py-1" style="font-size: 0.75rem;">
+                                                {{ $order['status'] }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-4 text-center text-secondary small border-secondary">
+                                            No fuel orders involved found for this period.
+                                        </td>
+                                    </tr>
+                                @endforelse
+
+                                @if(count($involvedFuelOrders) > 0)
+                                    <tr class="border-top border-secondary table-active fw-bold">
+                                        <td colspan="3" class="px-4 py-3 text-end text-uppercase tracking-wider small">
+                                            Total:
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small">
+                                            {{ number_format($orderGrandCalc, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small">
+                                            {{ number_format($orderGrandActual, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 text-end font-monospace small text-info">
+                                            {{ number_format($orderGrandChargedActual, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-3 text-center font-monospace small">—</td>
+                                    </tr>
+                                @endif
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

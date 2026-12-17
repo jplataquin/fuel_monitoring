@@ -196,7 +196,7 @@ class ReportController extends Controller
             }
         }
 
-        $query = FuelOrder::with(['utilizationEntries.chargeableAccount'])
+        $query = FuelOrder::with(['utilizationEntries.chargeableAccount', 'utilizationEntries.subAccount', 'asset.assetType', 'utilizationEntries.asset.assetType'])
             ->where('status', 'DONE')
             ->orderBy('created_at', 'desc');
 
@@ -220,10 +220,12 @@ class ReportController extends Controller
         }
 
         $accountSummaries = [];
+        $involvedAssets = [];
+        $involvedFuelOrders = [];
 
         foreach ($fuelOrders as $order) {
             $orderTotalCalcQty = 0;
-            $orderActualQty = $order->actual_quantity;
+            $orderActualQty = (float) $order->actual_quantity;
 
             foreach ($order->utilizationEntries as $entry) {
                 if ($entry->trashed() || $entry->fuel_order_id === null) {
@@ -255,6 +257,10 @@ class ReportController extends Controller
                 $orderTotalCalcQty += $qty;
             }
 
+            $orderChargedActual = 0;
+            $orderChargedCalc = 0;
+            $hasMatchingEntry = false;
+
             foreach ($order->utilizationEntries as $entry) {
                 if ($entry->trashed() || $entry->fuel_order_id === null) {
                     continue;
@@ -264,6 +270,7 @@ class ReportController extends Controller
                     continue;
                 }
 
+                $hasMatchingEntry = true;
                 $account = $entry->chargeableAccount;
                 $accountName = $account->name ?? 'Unassigned';
                 $subAccount = $entry->subAccount;
@@ -368,6 +375,52 @@ class ReportController extends Controller
                 }
                 $accountSummaries[$accountName]['actual_fuel'] += $proratedActual;
                 $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['actual_fuel'] += $proratedActual;
+
+                $orderChargedActual += $proratedActual;
+                $orderChargedCalc += $entryCalcQty;
+
+                // Track Involved Asset
+                $entryAsset = $entry->asset ?? $order->asset;
+                if ($entryAsset) {
+                    $assetId = $entryAsset->id;
+                    if (! isset($involvedAssets[$assetId])) {
+                        $involvedAssets[$assetId] = [
+                            'id' => $entryAsset->id,
+                            'fleet_no' => $entryAsset->fleet_no,
+                            'plate_no' => $entryAsset->plate_no,
+                            'asset_type' => $entryAsset->assetType->name ?? '—',
+                            'total_km' => 0,
+                            'total_hours' => 0,
+                            'total_calc_qty' => 0,
+                            'total_actual_qty' => 0,
+                            'order_ids' => [],
+                        ];
+                    }
+                    $involvedAssets[$assetId]['total_km'] += $calcKm;
+                    $involvedAssets[$assetId]['total_hours'] += $calcHours;
+                    $involvedAssets[$assetId]['total_calc_qty'] += $entryCalcQty;
+                    $involvedAssets[$assetId]['total_actual_qty'] += $proratedActual;
+                    $involvedAssets[$assetId]['order_ids'][$order->id] = true;
+                }
+            }
+
+            if ($hasMatchingEntry) {
+                $assetLabel = $order->asset
+                    ? ($order->asset->fleet_no.($order->asset->plate_no ? ' ('.$order->asset->plate_no.')' : ''))
+                    : '—';
+
+                $involvedFuelOrders[$order->id] = [
+                    'id' => $order->id,
+                    'date' => $order->created_at,
+                    'is_direct' => false,
+                    'asset_label' => $assetLabel,
+                    'asset_id' => $order->asset_id,
+                    'order_calc_qty' => (float) $order->calculated_quantity,
+                    'order_actual_qty' => $orderActualQty,
+                    'charged_calc_qty' => $orderChargedCalc,
+                    'charged_actual_qty' => $orderChargedActual,
+                    'status' => $order->status,
+                ];
             }
         }
 
@@ -463,8 +516,32 @@ class ReportController extends Controller
                 $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['total_calculated_fuel'] += $directActual;
                 $accountSummaries[$accountName]['actual_fuel'] += $directActual;
                 $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['actual_fuel'] += $directActual;
+
+                $involvedFuelOrders[$order->id] = [
+                    'id' => $order->id,
+                    'date' => $order->created_at,
+                    'is_direct' => true,
+                    'asset_label' => 'Direct Order ('.$accountName.')',
+                    'asset_id' => null,
+                    'order_calc_qty' => $directActual,
+                    'order_actual_qty' => $directActual,
+                    'charged_calc_qty' => $directActual,
+                    'charged_actual_qty' => $directActual,
+                    'status' => $order->status,
+                ];
             }
         }
+
+        foreach ($involvedAssets as &$assetItem) {
+            $assetItem['orders_count'] = count($assetItem['order_ids']);
+            unset($assetItem['order_ids']);
+        }
+        unset($assetItem);
+
+        usort($involvedAssets, fn ($a, $b) => strcmp($a['fleet_no'], $b['fleet_no']));
+
+        krsort($involvedFuelOrders);
+        $involvedFuelOrders = array_values($involvedFuelOrders);
 
         ksort($accountSummaries);
 
@@ -486,7 +563,7 @@ class ReportController extends Controller
 
         $view = $isPrint ? 'reports.print.chargeable-account-summary' : 'reports.chargeable-account-summary';
 
-        return view($view, compact('accountSummaries', 'dateFrom', 'dateTo', 'accounts', 'accountId', 'isPrint', 'includeInactive'));
+        return view($view, compact('accountSummaries', 'dateFrom', 'dateTo', 'accounts', 'accountId', 'isPrint', 'includeInactive', 'involvedAssets', 'involvedFuelOrders'));
     }
 
     public function accountBudgetDashboard(Request $request)

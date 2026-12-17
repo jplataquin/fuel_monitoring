@@ -254,6 +254,17 @@ class ChargeableAccountReportTest extends TestCase
         $response->assertSee('320.00 L');
         $response->assertDontSee('300.00 L');
 
+        // Check Involved Assets table
+        $response->assertViewHas('involvedAssets');
+        $response->assertSee('Assets Involved (1)');
+        $response->assertSee('T-500');
+        $response->assertSee('Truck');
+
+        // Check Involved Fuel Orders table
+        $response->assertViewHas('involvedFuelOrders');
+        $response->assertSee('Fuel Orders Involved (1)');
+        $response->assertSee('#'.str_pad($order->id, 5, '0', STR_PAD_LEFT));
+
         // Verify print view as well
         $printResponse = $this->actingAs($this->admin)->get(route('reports.chargeable-accounts', [
             'account_id' => $account->id,
@@ -266,5 +277,56 @@ class ChargeableAccountReportTest extends TestCase
         $printResponse->assertSee('Total Actu');
         $printResponse->assertSee('180.00');
         $printResponse->assertSee('320.00');
+        $printResponse->assertSee('Assets Involved (1)');
+        $printResponse->assertSee('T-500');
+        $printResponse->assertSee('Fuel Orders Involved (1)');
+    }
+
+    public function test_report_includes_direct_fuel_orders_in_summary_and_fuel_orders_table(): void
+    {
+        $account = ChargeableAccount::create([
+            'name' => 'Direct Generator Account',
+            'classification' => 'Running',
+            'status' => 'Active',
+        ]);
+
+        $subAccount = SubAccount::create([
+            'chargeable_account_id' => $account->id,
+            'name' => 'Generator 1',
+        ]);
+
+        SubAccountBudget::create([
+            'sub_account_id' => $subAccount->id,
+            'budget_quantity' => 1000,
+            'status' => 'Approved',
+            'created_by' => $this->admin->id,
+        ]);
+
+        // Direct fuel order (no asset_id)
+        $directOrder = FuelOrder::create([
+            'asset_id' => null,
+            'chargeable_account_id' => $account->id,
+            'sub_account_id' => $subAccount->id,
+            'status' => 'DONE',
+            'actual_quantity' => 250,
+            'calculated_quantity' => 250,
+        ]);
+        $directOrder->created_at = '2026-09-15 11:00:00';
+        $directOrder->save();
+
+        $response = $this->actingAs($this->admin)->get(route('reports.chargeable-accounts', [
+            'account_id' => $account->id,
+            'date_from' => '2026-09-01',
+            'date_to' => '2026-09-30',
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('250.00 L'); // Actual fuel
+        $response->assertSee('750.00 L'); // Remaining: 1000 - 250 = 750
+
+        // Check Fuel Orders Involved table contains Direct Order
+        $response->assertSee('Fuel Orders Involved (1)');
+        $response->assertSee('Direct Order');
+        $response->assertSee('#'.str_pad($directOrder->id, 5, '0', STR_PAD_LEFT));
     }
 }
