@@ -72,6 +72,7 @@
                                     <th class="px-4 py-3 border-secondary text-end">Budgeted Fuel</th>
                                     <th class="px-4 py-3 border-secondary text-end">Unbudgeted Fuel</th>
                                     <th class="px-4 py-3 border-secondary text-end">Total Calc. Fuel</th>
+                                    <th class="px-4 py-3 border-secondary text-end">Total Actu.</th>
                                     <th class="px-4 py-3 border-secondary text-end">Total Budget</th>
                                     <th class="px-4 py-3 border-secondary text-end">Remaining</th>
                                 </tr>
@@ -83,6 +84,7 @@
                                     $grandTotalBudgeted = 0;
                                     $grandTotalUnbudgeted = 0;
                                     $grandTotalTotalCalc = 0;
+                                    $grandTotalTotalActu = 0;
                                     $grandTotalTotalBudget = 0;
                                     $grandTotalRemaining = 0;
                                 @endphp
@@ -93,6 +95,7 @@
                                         $grandTotalBudgeted += $account['budgeted_fuel'];
                                         $grandTotalUnbudgeted += $account['unbudgeted_fuel'];
                                         $grandTotalTotalCalc += $account['total_calculated_fuel'];
+                                        $grandTotalTotalActu += $account['actual_fuel'];
                                         $grandTotalTotalBudget += $account['total_budget'];
                                     @endphp
                                     <tr class="table-active">
@@ -114,9 +117,10 @@
                                         <td class="px-4 py-3 text-end border-secondary">—</td>
                                         <td class="px-4 py-3 text-end border-secondary">—</td>
                                         <td class="px-4 py-3 text-end border-secondary">—</td>
+                                        <td class="px-4 py-3 text-end border-secondary">—</td>
                                         <td class="px-4 py-3 text-end border-secondary">
                                             @php 
-                                                $remaining = ($account['total_budget'] - $account['total_calculated_fuel']);
+                                                $remaining = ($account['total_budget'] - $account['actual_fuel']);
                                                 if ($account['total_budget'] > 0) {
                                                     $grandTotalRemaining += $remaining;
                                                 }
@@ -146,12 +150,15 @@
                                                 <td class="px-4 py-2 text-end font-monospace small fw-bold border-secondary">
                                                     {{ number_format($subAccount['total_calculated_fuel'], 2) }} L
                                                 </td>
+                                                <td class="px-4 py-2 text-end font-monospace small fw-bold text-info border-secondary">
+                                                    {{ number_format($subAccount['actual_fuel'], 2) }} L
+                                                </td>
                                                 <td class="px-4 py-2 text-end font-monospace small text-white border-secondary">
                                                     {{ number_format($subAccount['total_budget'], 2) }} L
                                                 </td>
                                                 <td class="px-4 py-2 text-end font-monospace small text-white border-secondary">
                                                     @php 
-                                                        $subRemaining = ($subAccount['total_budget'] - $subAccount['total_calculated_fuel']);
+                                                        $subRemaining = ($subAccount['total_budget'] - $subAccount['actual_fuel']);
                                                     @endphp
                                                     @if($subAccount['total_budget'] > 0)
                                                         {{ number_format($subRemaining, 2) }} L
@@ -164,7 +171,7 @@
                                     @endif
                                 @empty
                                     <tr>
-                                        <td colspan="8" class="px-4 py-5 text-center border-secondary">
+                                        <td colspan="9" class="px-4 py-5 text-center border-secondary">
                                             <div class="py-5">
                                                 <div class="bg-secondary bg-opacity-10 d-inline-flex p-3 rounded-4 mb-3">
                                                     <svg width="32" height="32" class="text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
@@ -195,6 +202,9 @@
                                         </td>
                                         <td class="px-4 py-4 text-end font-monospace fw-bold border-secondary">
                                             {{ number_format($grandTotalTotalCalc, 2) }} L
+                                        </td>
+                                        <td class="px-4 py-4 text-end font-monospace fw-bold text-info border-secondary">
+                                            {{ number_format($grandTotalTotalActu, 2) }} L
                                         </td>
                                         <td class="px-4 py-4 text-end font-monospace fw-bold text-white border-secondary">
                                              {{ number_format($grandTotalTotalBudget, 2) }} L

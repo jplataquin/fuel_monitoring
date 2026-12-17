@@ -36,6 +36,7 @@
                             <th class="text-end">Budgeted</th>
                             <th class="text-end">Unbudgeted</th>
                             <th class="text-end">Total Calc</th>
+                            <th class="text-end">Total Actu</th>
                             <th class="text-end">Budget</th>
                             <th class="text-end">Rem.</th>
                         </tr>
@@ -43,7 +44,7 @@
                     <tbody class="border-secondary">
                         @php
                             $grandTotalKm = 0; $grandTotalHours = 0; $grandTotalBudgeted = 0;
-                            $grandTotalUnbudgeted = 0; $grandTotalTotalCalc = 0;
+                            $grandTotalUnbudgeted = 0; $grandTotalTotalCalc = 0; $grandTotalTotalActu = 0;
                             $grandTotalTotalBudget = 0; $grandTotalRemaining = 0;
                         @endphp
                         @forelse($accountSummaries as $account)
@@ -53,6 +54,7 @@
                                 $grandTotalBudgeted += $account['budgeted_fuel'];
                                 $grandTotalUnbudgeted += $account['unbudgeted_fuel'];
                                 $grandTotalTotalCalc += $account['total_calculated_fuel'];
+                                $grandTotalTotalActu += $account['actual_fuel'];
                                 $grandTotalTotalBudget += $account['total_budget'];
                             @endphp
                             <tr class="table-active fw-bold">
@@ -74,9 +76,10 @@
                                 <td class="text-end">—</td>
                                 <td class="text-end">—</td>
                                 <td class="text-end">—</td>
+                                <td class="text-end">—</td>
                                 <td class="text-end">
                                     @php 
-                                        $remaining = ($account['total_budget'] - $account['total_calculated_fuel']); 
+                                        $remaining = ($account['total_budget'] - $account['actual_fuel']); 
                                         if ($account['total_budget'] > 0) {
                                             $grandTotalRemaining += $remaining; 
                                         }
@@ -94,16 +97,17 @@
                                         <td class="text-end">{{ number_format($subAccount['budgeted_fuel'], 2) }}</td>
                                         <td class="text-end">{{ number_format($subAccount['unbudgeted_fuel'], 2) }}</td>
                                         <td class="text-end">{{ number_format($subAccount['total_calculated_fuel'], 2) }}</td>
+                                        <td class="text-end">{{ number_format($subAccount['actual_fuel'], 2) }}</td>
                                         <td class="text-end">{{ number_format($subAccount['total_budget'], 2) }}</td>
                                         <td class="text-end">
-                                            @php $subRemaining = ($subAccount['total_budget'] - $subAccount['total_calculated_fuel']); @endphp
+                                            @php $subRemaining = ($subAccount['total_budget'] - $subAccount['actual_fuel']); @endphp
                                             {{ $subAccount['total_budget'] > 0 ? number_format($subRemaining, 2) : '0.00' }}
                                         </td>
                                     </tr>
                                 @endforeach
                             @endif
                         @empty
-                            <tr><td colspan="8" class="text-center">No data found.</td></tr>
+                            <tr><td colspan="9" class="text-center">No data found.</td></tr>
                         @endforelse
                         
                         @if(count($accountSummaries) > 0)
@@ -114,6 +118,7 @@
                                 <td class="text-end">{{ number_format($grandTotalBudgeted, 2) }}</td>
                                 <td class="text-end">{{ number_format($grandTotalUnbudgeted, 2) }}</td>
                                 <td class="text-end">{{ number_format($grandTotalTotalCalc, 2) }}</td>
+                                <td class="text-end">{{ number_format($grandTotalTotalActu, 2) }}</td>
                                 <td class="text-end">{{ number_format($grandTotalTotalBudget, 2) }}</td>
                                 <td class="text-end">{{ number_format($grandTotalRemaining, 2) }}</td>
                             </tr>

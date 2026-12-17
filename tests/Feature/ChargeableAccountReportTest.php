@@ -7,6 +7,7 @@ use App\Models\AssetType;
 use App\Models\ChargeableAccount;
 use App\Models\FuelOrder;
 use App\Models\SubAccount;
+use App\Models\SubAccountBudget;
 use App\Models\User;
 use App\Models\UtilizationEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -186,5 +187,84 @@ class ChargeableAccountReportTest extends TestCase
 
         // It should automatically filter and only include July data (80 L), ignoring June data
         $this->assertEquals(80.0, $summaries['July Scoped Project']['actual_fuel']);
+    }
+
+    public function test_report_displays_total_actu_and_calculates_rem_as_budget_minus_total_actu(): void
+    {
+        $account = ChargeableAccount::create([
+            'name' => 'Mining Account',
+            'classification' => 'Running',
+            'status' => 'Active',
+        ]);
+
+        $subAccount = SubAccount::create([
+            'chargeable_account_id' => $account->id,
+            'name' => 'Excavation',
+        ]);
+
+        SubAccountBudget::create([
+            'sub_account_id' => $subAccount->id,
+            'budget_quantity' => 500,
+            'status' => 'Approved',
+            'created_by' => $this->admin->id,
+        ]);
+
+        // Asset fuel_factor_hr is 1.0. 200 hours * 1.0 = 200 L calculated.
+        // Pump actual quantity is 180 L.
+        $order = FuelOrder::create([
+            'asset_id' => $this->asset->id,
+            'status' => 'DONE',
+            'actual_quantity' => 180,
+            'calculated_quantity' => 200,
+        ]);
+        $order->created_at = '2026-08-10 10:00:00';
+        $order->save();
+
+        UtilizationEntry::create([
+            'asset_id' => $this->asset->id,
+            'date' => '2026-08-10',
+            'start_time' => '08:00',
+            'start_hour_reading' => 100,
+            'end_hour_reading' => 300,
+            'fuel_factor_hr' => 1.0,
+            'chargeable_account_id' => $account->id,
+            'sub_account_id' => $subAccount->id,
+            'fuel_order_id' => $order->id,
+            'calculation_type' => 'Hour',
+            'driver_operator_name' => 'Operator',
+            'reference' => 'REF-10',
+            'particulars' => 'Mining',
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('reports.chargeable-accounts', [
+            'account_id' => $account->id,
+            'date_from' => '2026-08-01',
+            'date_to' => '2026-08-31',
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('Total Actu.');
+        // Total Calc: 200.00 L
+        $response->assertSee('200.00 L');
+        // Total Actu: 180.00 L
+        $response->assertSee('180.00 L');
+        // Total Budget: 500.00 L
+        $response->assertSee('500.00 L');
+        // Remaining: 500 - 180 = 320.00 L (NOT 500 - 200 = 300.00 L)
+        $response->assertSee('320.00 L');
+        $response->assertDontSee('300.00 L');
+
+        // Verify print view as well
+        $printResponse = $this->actingAs($this->admin)->get(route('reports.chargeable-accounts', [
+            'account_id' => $account->id,
+            'date_from' => '2026-08-01',
+            'date_to' => '2026-08-31',
+            'print' => 1,
+        ]));
+
+        $printResponse->assertStatus(200);
+        $printResponse->assertSee('Total Actu');
+        $printResponse->assertSee('180.00');
+        $printResponse->assertSee('320.00');
     }
 }

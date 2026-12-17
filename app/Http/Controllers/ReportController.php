@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\ChargeableAccount;
 use App\Models\FuelOrder;
 use App\Models\SubAccountBudget;
+use App\Models\SubAccountOffset;
 use App\Models\UtilizationEntry;
 use App\Traits\DashboardDataTrait;
 use Carbon\Carbon;
@@ -269,14 +270,17 @@ class ReportController extends Controller
                 $subAccountName = $subAccount ? $subAccount->display_name : 'No Sub-Account';
 
                 if (! isset($accountSummaries[$accountName])) {
-                    // Fetch the sum of all approved budgets for all sub-accounts of this chargeable account
+                    // Fetch the sum of all approved budgets and offsets for all sub-accounts of this chargeable account
                     $totalBudget = 0;
                     if ($account) {
                         foreach ($account->subAccounts as $sa) {
                             $sumSubBudget = SubAccountBudget::where('sub_account_id', $sa->id)
                                 ->where('status', 'Approved')
                                 ->sum('budget_quantity');
-                            $totalBudget += $sumSubBudget;
+                            $sumSubOffset = SubAccountOffset::where('sub_account_id', $sa->id)
+                                ->where('status', 'Approved')
+                                ->sum('quantity');
+                            $totalBudget += ($sumSubBudget + $sumSubOffset);
                         }
                     }
 
@@ -302,6 +306,10 @@ class ReportController extends Controller
                         $subAccountBudget = SubAccountBudget::where('sub_account_id', $subAccount->id)
                             ->where('status', 'Approved')
                             ->sum('budget_quantity');
+                        $subAccountOffset = SubAccountOffset::where('sub_account_id', $subAccount->id)
+                            ->where('status', 'Approved')
+                            ->sum('quantity');
+                        $subAccountBudget += $subAccountOffset;
                     }
 
                     $accountSummaries[$accountName]['sub_accounts'][$subAccountName] = [
@@ -360,6 +368,101 @@ class ReportController extends Controller
                 }
                 $accountSummaries[$accountName]['actual_fuel'] += $proratedActual;
                 $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['actual_fuel'] += $proratedActual;
+            }
+        }
+
+        // Fetch DONE direct fuel orders (orders without an asset)
+        $directQuery = FuelOrder::with(['chargeableAccount.subAccounts', 'subAccount'])
+            ->whereNull('asset_id')
+            ->where('status', 'DONE')
+            ->orderBy('created_at', 'desc');
+
+        if ($accountId) {
+            $directQuery->where('chargeable_account_id', $accountId);
+        }
+
+        if ($dateFrom) {
+            $directQuery->whereDate('created_at', '>=', $dateFrom);
+        }
+
+        if ($dateTo) {
+            $directQuery->whereDate('created_at', '<=', $dateTo);
+        }
+
+        if ($dateFrom || $dateTo || $accountId) {
+            $directOrders = $directQuery->get();
+            foreach ($directOrders as $order) {
+                $account = $order->chargeableAccount;
+                $accountName = $account->name ?? 'Unassigned';
+                $subAccount = $order->subAccount;
+                $subAccountName = $subAccount ? $subAccount->display_name : 'No Sub-Account';
+
+                if (! isset($accountSummaries[$accountName])) {
+                    $totalBudget = 0;
+                    if ($account) {
+                        foreach ($account->subAccounts as $sa) {
+                            $sumSubBudget = SubAccountBudget::where('sub_account_id', $sa->id)
+                                ->where('status', 'Approved')
+                                ->sum('budget_quantity');
+                            $sumSubOffset = SubAccountOffset::where('sub_account_id', $sa->id)
+                                ->where('status', 'Approved')
+                                ->sum('quantity');
+                            $totalBudget += ($sumSubBudget + $sumSubOffset);
+                        }
+                    }
+
+                    $accountSummaries[$accountName] = [
+                        'name' => $accountName,
+                        'classification' => $account ? $account->classification : null,
+                        'start_date' => $account && $account->start_date ? $account->start_date->format('Y-m-d') : null,
+                        'end_date' => $account && $account->end_date ? $account->end_date->format('Y-m-d') : null,
+                        'total_budget' => $totalBudget,
+                        'total_km' => 0,
+                        'total_hours' => 0,
+                        'budgeted_fuel' => 0,
+                        'unbudgeted_fuel' => 0,
+                        'total_calculated_fuel' => 0,
+                        'actual_fuel' => 0,
+                        'sub_accounts' => [],
+                    ];
+                }
+
+                if (! isset($accountSummaries[$accountName]['sub_accounts'][$subAccountName])) {
+                    $subAccountBudget = 0;
+                    if ($subAccount) {
+                        $subAccountBudget = SubAccountBudget::where('sub_account_id', $subAccount->id)
+                            ->where('status', 'Approved')
+                            ->sum('budget_quantity');
+                        $subAccountOffset = SubAccountOffset::where('sub_account_id', $subAccount->id)
+                            ->where('status', 'Approved')
+                            ->sum('quantity');
+                        $subAccountBudget += $subAccountOffset;
+                    }
+
+                    $accountSummaries[$accountName]['sub_accounts'][$subAccountName] = [
+                        'name' => $subAccountName,
+                        'total_budget' => $subAccountBudget,
+                        'total_km' => 0,
+                        'total_hours' => 0,
+                        'budgeted_fuel' => 0,
+                        'unbudgeted_fuel' => 0,
+                        'total_calculated_fuel' => 0,
+                        'actual_fuel' => 0,
+                    ];
+                }
+
+                $directActual = (float) $order->actual_quantity;
+                if ($order->sub_account_id) {
+                    $accountSummaries[$accountName]['budgeted_fuel'] += $directActual;
+                    $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['budgeted_fuel'] += $directActual;
+                } else {
+                    $accountSummaries[$accountName]['unbudgeted_fuel'] += $directActual;
+                    $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['unbudgeted_fuel'] += $directActual;
+                }
+                $accountSummaries[$accountName]['total_calculated_fuel'] += $directActual;
+                $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['total_calculated_fuel'] += $directActual;
+                $accountSummaries[$accountName]['actual_fuel'] += $directActual;
+                $accountSummaries[$accountName]['sub_accounts'][$subAccountName]['actual_fuel'] += $directActual;
             }
         }
 
